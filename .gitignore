@@ -1,7 +1,15 @@
 node_modules/
 dist/
+dist-ssr/
+coverage/
+*.local
 .DS_Store
 .vercel
 
 # SDD scratch
 .superpowers/
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/

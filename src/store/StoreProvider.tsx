@@ -116,6 +116,18 @@ export function useDispatch(): (action: Action) => void {
   return useStoreContext("useDispatch").dispatch;
 }
 
+/**
+ * The raw store object (`getSnapshot` / `subscribe` / `dispatch`) for code that
+ * needs a *synchronous* read of current state right after a `dispatch` — e.g.
+ * the WebMCP bridge, where a tool dispatches then reads state back within one
+ * `execute`. `getSnapshot()` reflects the dispatch the instant it returns;
+ * `useStore`'s React-scheduled value does not. UI components should keep using
+ * `useStore` / `useDispatch`.
+ */
+export function useStoreApi(): Store {
+  return useStoreContext("useStoreApi");
+}
+
 /** The newest activity entry, or `null` before anything has happened. */
 export function useLatestActivity(): ActivityEntry | null {
   return useStore((s) => s.activity.at(-1) ?? null);

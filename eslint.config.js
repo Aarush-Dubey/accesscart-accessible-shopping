@@ -33,4 +33,15 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The WebMCP layer may import store/engine/data/types (and, for the two
+    // React bridge files, `react` + `../store/StoreProvider`) — but never `ui/`.
+    files: ["src/mcp/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["**/ui/**"] },
+      ],
+    },
+  },
 );

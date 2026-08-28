@@ -10,9 +10,11 @@
  * `../ui/*`.
  *
  * `getState` must return *live* store state at call time, not a mount-time
- * snapshot: a ref is refreshed on every render from `useStore`, and the
- * `getState` closure reads that ref. The effect therefore registers exactly
- * once (`[]` deps) and stays correct as state changes.
+ * snapshot, and it must reflect a `dispatch` that happened synchronously
+ * earlier in the same tool `execute`. So it reads `store.getSnapshot()`
+ * directly (synchronous, current the instant `store.dispatch` returns) rather
+ * than a React-scheduled `useStore` value. The store object is stable, so the
+ * effect registers exactly once (`[]` deps) and stays correct as state changes.
  *
  * Confirmation registry: `McpBridge` reads the app-wide registry straight from
  * `ConfirmContext` when a `<ConfirmProvider>` is above it (the real app — this
@@ -21,37 +23,37 @@
  * falls back to a private registry created once, so the effect still wires a
  * complete `ToolDeps`.
  */
-import { useContext, useEffect, useRef, useState } from "react";
-import { useDispatch, useStore } from "../store/StoreProvider";
-import type { State } from "../store/actions";
+import { useContext, useEffect, useState } from "react";
+import { useStoreApi } from "../store/StoreProvider";
 import { ConfirmContext } from "./ConfirmContext";
-import { createConfirmRegistry } from "./confirm";
+import { createConfirmRegistry, type ConfirmRegistry } from "./confirm";
 import { registerTools } from "./register";
 import { allTools } from "./tools";
 
 export function McpBridge(): null {
-  const state = useStore((s) => s);
-  const stateRef = useRef<State>(state);
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
-
-  const dispatch = useDispatch();
+  const store = useStoreApi();
 
   const contextRegistry = useContext(ConfirmContext);
-  const [fallbackRegistry] = useState(createConfirmRegistry);
+  // Only build a fallback registry when there is no provider above (the
+  // isolated McpBridge test); in the app the context registry is used.
+  const [fallbackRegistry] = useState<ConfirmRegistry | null>(() =>
+    contextRegistry ? null : createConfirmRegistry(),
+  );
   const confirm = contextRegistry ?? fallbackRegistry;
+  if (!confirm) {
+    throw new Error("McpBridge: no confirmation registry available.");
+  }
 
   useEffect(() => {
     const { dispose } = registerTools(
       allTools({
-        getState: () => stateRef.current,
-        dispatch,
+        getState: () => store.getSnapshot(),
+        dispatch: store.dispatch,
         confirm,
       }),
     );
     return dispose;
-    // Register once: `getState` reads the ref, so it never goes stale.
+    // Register once: `store`, `store.dispatch` and `confirm` are all stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

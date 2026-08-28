@@ -266,6 +266,95 @@ h3 {
   background: var(--color-surface);
 }
 
+.button {
+  min-height: var(--target-min);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 4);
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button-primary { background: var(--color-accent); color: var(--color-accent-text); }
+.button-secondary { background: var(--color-bg); color: var(--color-text); }
+.button-subtle { background: transparent; color: var(--color-text); border-color: var(--color-border); }
+.button:hover, .text-button:hover { filter: brightness(0.94); }
+.button:disabled { cursor: not-allowed; opacity: 0.55; }
+.text-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.muted { color: var(--color-text-muted); }
+.intro { max-width: 52rem; color: var(--color-text-muted); }
+.empty-state, .summary-card, .profile-section, .order-card {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  padding: var(--density-pad);
+}
+.empty-state { display: grid; gap: var(--density-gap); justify-items: start; }
+.summary-card { display: flex; justify-content: space-between; gap: var(--density-gap); align-items: center; margin: var(--density-gap) 0; }
+.summary-card strong { display: block; font-size: var(--font-size-h2); }
+.summary-label { display: block; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.summary-card p { margin: 0; color: var(--color-text-muted); }
+.summary-warning { border-color: var(--color-fit-blocked); }
+.cart-list, .orders-list, .activity-list, .order-lines { list-style: none; margin: 0; padding: 0; }
+.cart-list { display: grid; gap: var(--density-gap); }
+.cart-row { display: flex; justify-content: space-between; gap: var(--density-gap); padding: var(--density-pad); border: 1px solid var(--color-border); border-radius: 8px; }
+.cart-row-main { min-width: 0; }
+.cart-row-main p { margin: calc(var(--space-unit) * 1) 0 0; }
+.cart-reason, .concern { max-width: 52rem; }
+.concern { color: var(--color-fit-blocked); }
+.cart-row-actions { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--space-unit) * 3); }
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--space-unit) * 3); margin-top: var(--density-gap); }
+.persona-grid, .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--density-gap); }
+.profile-section { margin-top: var(--density-gap); }
+.profile-section h2 { margin-top: 0; }
+.persona-card, .field-card, .wide-field { display: grid; gap: calc(var(--space-unit) * 2); padding: calc(var(--space-unit) * 3); border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg); }
+.persona-card { grid-template-columns: auto 1fr; align-items: start; cursor: pointer; }
+.persona-card.selected { border: 2px solid var(--color-accent); }
+.persona-card small { display: block; margin-top: calc(var(--space-unit) * 1); color: var(--color-text-muted); }
+.field-label { font-weight: 650; }
+.field-value { color: var(--color-text-muted); }
+.field-card input[type="range"] { width: 100%; accent-color: var(--color-accent); }
+.wide-field { max-width: 30rem; margin-top: var(--density-gap); }
+select, input[type="number"], textarea { min-height: var(--target-min); padding: calc(var(--space-unit) * 2); border: 1px solid var(--color-border); border-radius: 5px; background: var(--color-bg); color: var(--color-text); font: inherit; }
+textarea { min-height: 6rem; }
+.orders-list { display: grid; gap: var(--density-gap); }
+.order-header { display: flex; justify-content: space-between; align-items: start; gap: var(--density-gap); }
+.order-header h2 { margin-bottom: 0; }
+.order-status { padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 2); border: 1px solid var(--color-border); border-radius: 999px; text-transform: capitalize; }
+.order-lines { margin-top: var(--density-gap); }
+.order-lines li { display: grid; grid-template-columns: 1fr auto; gap: 0 calc(var(--space-unit) * 3); padding: calc(var(--space-unit) * 2) 0; border-bottom: 1px solid var(--color-border); }
+.order-lines small { grid-column: 1 / -1; color: var(--color-text-muted); }
+.order-total { margin-bottom: 0; }
+.return-form { margin-top: var(--density-gap); padding-top: var(--density-gap); border-top: 1px solid var(--color-border); display: grid; gap: var(--density-gap); }
+.return-form h3 { margin: 0; }
+.return-form label { display: grid; gap: calc(var(--space-unit) * 1); max-width: 30rem; }
+.activity-list { display: grid; gap: calc(var(--space-unit) * 2); }
+.activity-entry { display: flex; justify-content: space-between; align-items: start; gap: var(--density-gap); padding: calc(var(--space-unit) * 2) 0; border-bottom: 1px solid var(--color-border); }
+.activity-summary, .activity-meta { margin: 0; }
+.activity-meta { color: var(--color-text-muted); font-size: var(--font-size-sm); text-transform: capitalize; }
+.confirm-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.62); z-index: 20; }
+.confirm-dialog { position: fixed; z-index: 21; left: 50%; top: 50%; width: min(32rem, calc(100vw - 2rem)); transform: translate(-50%, -50%); padding: calc(var(--density-pad) * 1.25); border: 2px solid var(--color-border); border-radius: 10px; background: var(--color-bg); color: var(--color-text); box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.35); }
+.confirm-title { margin: 0 0 var(--density-gap); font-size: var(--font-size-h2); }
+.confirm-description { margin: 0; }
+.confirm-actions { justify-content: flex-end; }
+
+@media (max-width: 42rem) {
+  .app-profile { width: 100%; margin-left: 0; }
+  .summary-card, .cart-row, .order-header { align-items: stretch; flex-direction: column; }
+  .cart-row-actions { align-items: flex-start; }
+  .product-grid { grid-template-columns: 1fr; }
+}
+
 /* ---- fit badge ----
  * Never colour alone (spec §10): every badge is border + icon + text. The
  * colour tokens shift under [data-contrast="high"] / "inverted" (see the

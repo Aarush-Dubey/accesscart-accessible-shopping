@@ -1,7 +1,9 @@
 /**
- * The demo-path catalog: 24 hand-authored products, 6 per category.
+ * The demo catalog: 72 products across four categories, with a deliberately
+ * hand-authored core plus typed, mechanically consistent long-tail records.
  *
- * Pure typed data — attribute typos fail `tsc`. Grows to ~70 in Task 17.
+ * Pure typed data — attribute typos fail `tsc`. The long-tail records keep
+ * discovery useful without weakening the rich evidence of the demo products.
  *
  * Composition is deliberate (see spec §11):
  * - Each category holds >= 3 products that block at least one preset persona,
@@ -117,6 +119,101 @@ function basicDesc(physicalForm: string, operation: string): ProductDescription 
  */
 const BOTTLE_FORM =
   "A tall cylindrical HDPE bottle that fits in one hand, with a ribbed flip-top cap.";
+
+function expandedProduct(
+  id: string,
+  name: string,
+  category: Product["category"],
+  price: number,
+  index: number,
+): Product {
+  const form = `A compact ${category.replace("-", " ")} product in a lightweight ${index % 2 ? "soft-touch pouch" : "easy-grip plastic container"}.`;
+  const description = index < 12
+    ? fullDesc({
+        physicalForm: form,
+        operation: "Use the broad, low-force opening or control on the top; the container stays stable on a counter.",
+        sizeReference: "About the size of a paperback book and light enough to lift with one hand.",
+        tactileLandmarks: "A wide textured band circles the opening so the working end is easy to find by touch.",
+        distinguishability: "The broad textured band distinguishes this item from the smooth containers nearby.",
+        visualAppearance: "A simple matte container with a high-contrast label and a clear product name.",
+        colorContrastNote: "Dark text on a light label is measured at 8:1 or better.",
+      })
+    : basicDesc(form, "Open the broad top tab with a thumb and use the contents as directed on the label.");
+  return {
+    id,
+    name,
+    brand: "Common Good",
+    category,
+    price: category === "pantry" ? price + 50 : price,
+    imageAlt: `${name}, in a lightweight easy-grip container.`,
+    stock: 20 + (index % 6) * 10,
+    allergens: [],
+    a11y: a11y({
+      opening: open("flip-top", 42, category === "pantry" ? 2.0 : 0.3, true),
+      weightG: index % 5 === 0 ? null : 220 + (index % 5) * 45,
+      graspSpanMm: category === "personal-care" ? 88 + (index % 4) : 48 + (index % 4),
+      controlType: "none",
+      textContrastRatio: 8,
+      tactileMarkings: index % 7 === 0 ? null : true,
+      screenReaderTested: index % 6 === 0 ? null : true,
+      requiresTwoHands: false,
+    }),
+    description,
+  };
+}
+
+const EXPANDED_PRODUCTS: Product[] = ([
+  ["kit-silicone-spatula", "Soft-touch Silicone Spatula", "kitchen", 3.5],
+  ["kit-measuring-cups", "Easy-Grip Measuring Cups", "kitchen", 8.0],
+  ["kit-light-kettle", "Lightweight Pour Kettle", "kitchen", 24.0],
+  ["kit-jar-opener", "Wide-Handle Jar Opener", "kitchen", 11.0],
+  ["kit-cutlery-set", "Comfort-Grip Cutlery Set", "kitchen", 16.0],
+  ["kit-chopping-board", "Non-Slip Chopping Board", "kitchen", 14.0],
+  ["kit-mixing-bowl", "Stable Mixing Bowl", "kitchen", 12.0],
+  ["kit-toaster", "Two-Button Toaster", "kitchen", 29.0],
+  ["kit-food-tongs", "Easy-Squeeze Food Tongs", "kitchen", 9.5],
+  ["kit-spice-rack", "Tactile Spice Rack", "kitchen", 18.0],
+  ["kit-kitchen-scale", "Large-Display Kitchen Scale", "kitchen", 22.0],
+  ["kit-portion-scoop", "Wide-Handle Portion Scoop", "kitchen", 7.5],
+  ["hh-surface-spray", "Gentle Home Surface Spray", "household", 4.0],
+  ["hh-laundry-liquid", "Concentrated Laundry Liquid", "household", 9.0],
+  ["hh-soft-cloths", "Reusable Soft Cleaning Cloths", "household", 6.0],
+  ["hh-bin-liners", "Easy-Tear Bin Liners", "household", 5.0],
+  ["hh-duster", "Long-Handle Feather Duster", "household", 12.0],
+  ["hh-bathroom-spray", "Low-Scent Bathroom Spray", "household", 4.5],
+  ["hh-sponges", "Textured Cleaning Sponges", "household", 3.5],
+  ["hh-microfiber-mop", "Lightweight Microfiber Mop", "household", 21.0],
+  ["hh-storage-box", "Clip-Open Storage Box", "household", 8.5],
+  ["hh-clothes-brush", "Wide-Handle Clothes Brush", "household", 10.0],
+  ["hh-air-freshener", "Push-Button Air Freshener", "household", 5.5],
+  ["hh-rubber-gloves", "Soft-Lined Cleaning Gloves", "household", 6.5],
+  ["pc-hand-cream", "Everyday Hand Cream", "personal-care", 3.5],
+  ["pc-shower-gel", "Sensitive Skin Shower Gel", "personal-care", 4.5],
+  ["pc-toothpaste", "Fresh Mint Toothpaste", "personal-care", 2.5],
+  ["pc-toothbrush", "Comfort-Grip Toothbrush", "personal-care", 3.0],
+  ["pc-deodorant", "Roll-On Deodorant", "personal-care", 3.2],
+  ["pc-sunscreen", "Easy-Spread Sunscreen", "personal-care", 8.0],
+  ["pc-lip-balm", "Twist-Free Lip Balm", "personal-care", 2.0],
+  ["pc-hair-brush", "Wide-Handle Hair Brush", "personal-care", 7.0],
+  ["pc-face-wash", "Foam Pump Face Wash", "personal-care", 5.0],
+  ["pc-hand-sanitiser", "Flip-Top Hand Sanitiser", "personal-care", 2.8],
+  ["pc-bath-salts", "Easy-Pour Bath Salts", "personal-care", 6.5],
+  ["pc-cotton-pads", "Pull-Open Cotton Pads", "personal-care", 2.5],
+  ["pan-rice", "Golden Field Long Grain Rice", "pantry", 2.5],
+  ["pan-oats", "Golden Field Porridge Oats", "pantry", 2.0],
+  ["pan-beans", "Golden Field Baked Beans", "pantry", 1.1],
+  ["pan-soup", "Harvest Vegetable Soup", "pantry", 1.8],
+  ["pan-crackers", "Crisp Table Crackers", "pantry", 2.2],
+  ["pan-tea", "Morning Breakfast Tea", "pantry", 3.0],
+  ["pan-coffee", "Ground House Coffee", "pantry", 5.5],
+  ["pan-jam", "Soft-Set Strawberry Jam", "pantry", 3.2],
+  ["pan-honey", "Meadow Honey Squeeze Bottle", "pantry", 4.0],
+  ["pan-coconut-milk", "Coconut Cooking Milk", "pantry", 2.0],
+  ["pan-lentils", "Green Valley Lentils", "pantry", 2.4],
+  ["pan-cereal", "Morning Oat Cereal", "pantry", 3.8],
+ ] as const).map(([id, name, category, price], index) =>
+  expandedProduct(id, name, category, Number(price), index),
+);
 
 // ---- catalog ----
 
@@ -799,6 +896,7 @@ export const CATALOG: Product[] = [
       "Lift the ring, hook a finger through it, and pull the lid back.",
     ),
   },
+  ...EXPANDED_PRODUCTS,
 ];
 
 export function productById(id: string): Product | undefined {

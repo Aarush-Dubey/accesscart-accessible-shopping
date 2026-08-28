@@ -3,8 +3,8 @@ import { CATALOG, productById } from "./catalog";
 import { SEED_ORDERS } from "./seed-orders";
 
 describe("catalog", () => {
-  it("has at least 24 products across all four categories", () => {
-    expect(CATALOG.length).toBeGreaterThanOrEqual(24);
+  it("has at least 70 products across all four categories", () => {
+    expect(CATALOG.length).toBeGreaterThanOrEqual(70);
     const cats = new Set(CATALOG.map((p) => p.category));
     expect([...cats].sort()).toEqual([
       "household",
@@ -16,16 +16,16 @@ describe("catalog", () => {
   it("ids are unique", () => {
     expect(new Set(CATALOG.map((p) => p.id)).size).toBe(CATALOG.length);
   });
-  it("has six products in every category", () => {
+  it("has at least six products in every category", () => {
     for (const cat of ["kitchen", "household", "personal-care", "pantry"] as const) {
-      expect(CATALOG.filter((p) => p.category === cat).length).toBe(6);
+      expect(CATALOG.filter((p) => p.category === cat).length).toBeGreaterThanOrEqual(6);
     }
   });
-  it("has at least 3 products with a null claim value", () => {
+  it("has at least 8 products with a null claim value", () => {
     const withUnknown = CATALOG.filter((p) =>
       Object.values(p.a11y).some((c) => c.value === null),
     );
-    expect(withUnknown.length).toBeGreaterThanOrEqual(3);
+    expect(withUnknown.length).toBeGreaterThanOrEqual(8);
   });
   it("contains the 3 near-identical personal-care bottles", () => {
     const set = CATALOG.filter(
@@ -40,7 +40,10 @@ describe("catalog", () => {
     expect(Math.max(...spans) - Math.min(...spans)).toBeLessThanOrEqual(3);
   });
   it("every full-depth description has all seven fields", () => {
-    for (const p of CATALOG) {
+    const full = CATALOG.filter((p) => p.description.depth === "full");
+    expect(full.length).toBeGreaterThanOrEqual(22);
+    expect(full.length).toBeLessThanOrEqual(30);
+    for (const p of full) {
       if (p.description.depth !== "full") continue;
       for (const f of [
         "sizeReference",

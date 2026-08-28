@@ -17,7 +17,7 @@ import { FitBadge } from "../components/FitBadge";
 import { VerdictTable } from "../components/VerdictTable";
 import { PHOTO_PLACEHOLDER, formatPrice } from "../components/ProductCard";
 
-export function ProductView({ productId }: { productId: string }) {
+export function ProductView({ productId, onAdd }: { productId: string; onAdd?: (productId: string) => void }) {
   const profile = useStore((s) => s.profile);
   const { go } = useRoute();
   const product = productById(productId);
@@ -53,6 +53,13 @@ export function ProductView({ productId }: { productId: string }) {
       </div>
 
       <FitBadge fit={fit} />
+
+      <div className="action-row">
+        <button type="button" className="button button-primary" onClick={() => onAdd?.(product.id)}>
+          Add to cart
+        </button>
+        <span className="muted">You will review and confirm at checkout.</span>
+      </div>
 
       <VerdictTable verdicts={verdicts} />
 

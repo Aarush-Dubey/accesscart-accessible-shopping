@@ -5,9 +5,10 @@ a shopper's real physical and sensory capabilities before it reaches the cart. I
 exposes a [WebMCP](https://github.com/webmachinelearning/webmcp) tool surface so an
 in-browser agent can shop, compare fit, and manage orders on the shopper's behalf.
 
-## Live demo
+## Hosted demo
 
-<https://accesscart.example.vercel.app> _(placeholder — set after first deploy)_
+This app is designed for private deployment with ChatGPT Sites. The published
+URL is added here after the first Sites deployment.
 
 ## Local setup
 
@@ -29,6 +30,9 @@ Other scripts: `npm test` (Vitest), `npm run build` (type-check + production bui
 4. Open the browser agent panel.
 5. Try a prompt such as **"set the display mode to high contrast"** and watch the
    whole page transform.
+6. Try **"find an easy-open pasta sauce for Ren"**, then **"add it to the cart
+   because the pull tab needs no grip torque"**. Checkout pauses until a human
+   clicks Confirm in the dialog.
 
 ## Tools
 
@@ -44,7 +48,7 @@ return a human-readable `summary`; irreversible tools are gated behind a confirm
 | 4 | `check_product_fit` | yes | Full per-rule verdict list with evidence citations and confidence. |
 | 5 | `compare_products` | yes | N-way comparison restricted to the dimensions this profile cares about. |
 | 6 | `find_alternative` | yes | Same-category candidates that pass the rules the original failed. |
-| 7 | `add_to_cart` | | Requires a reason; a hard-constraint violation returns `needs_confirmation` without mutating. |
+| 7 | `add_to_cart` | | Requires a reason; a hard-constraint violation waits for human confirmation without mutating. |
 | 8 | `review_cart` | yes | Audit: per-line fit, total vs. budget, allergen conflicts, unverified claims. |
 | 9 | `checkout` | | Gated. Creates an order, clears the cart, emits an accessible order summary. |
 | 10 | `list_orders` | yes | Orders with per-line cancellability and return eligibility. |

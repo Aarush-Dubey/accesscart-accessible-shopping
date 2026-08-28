@@ -198,6 +198,14 @@ describe("one-handed", () => {
     expect(v?.status).toBe("unknown");
   });
 
+  it("fails on !oneHandedOperable even when the two-hands claim is null", () => {
+    const v = r.run({
+      product: makeProduct({ oneHanded: false, twoHands: null }),
+      profile: PERSONAS.devi,
+    });
+    expect(v?.status).toBe("fail");
+  });
+
   it("is unknown when the two-hands claim is null", () => {
     const v = r.run({
       product: makeProduct({ oneHanded: true, twoHands: null }),

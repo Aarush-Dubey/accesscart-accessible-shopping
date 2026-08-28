@@ -161,20 +161,20 @@ const oneHanded: Rule = {
         opening,
       );
     }
-    if (twoHands.value === null) {
-      return verdict(
-        "one-handed",
-        "unknown",
-        "No data on whether this product requires two hands.",
-        twoHands,
-      );
-    }
     if (!opening.value.oneHandedOperable) {
       return verdict(
         "one-handed",
         "fail",
         "This product cannot be operated one-handed, and you shop one-handed.",
         opening,
+      );
+    }
+    if (twoHands.value === null) {
+      return verdict(
+        "one-handed",
+        "unknown",
+        "No data on whether this product requires two hands.",
+        twoHands,
       );
     }
     if (twoHands.value) {

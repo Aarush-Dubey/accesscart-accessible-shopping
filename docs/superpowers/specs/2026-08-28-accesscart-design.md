@@ -23,6 +23,7 @@ Three layers, one pipeline:
 | Layer | What it contributes |
 |---|---|
 | **Fit engine** (spine) | Deterministic product↔profile scoring with evidence and confidence |
+| **Non-visual description** | Authored tactile/operational product descriptions; confusable-neighbour diffing; presentation that adapts to the profile |
 | **Co-presence** (skin) | Agent and human drive one shared state machine; every action narrated and undoable |
 | **Cart audit** | Fit reasoning applied to a set rather than an item |
 
@@ -33,6 +34,9 @@ Three layers, one pipeline:
 - Genuine, non-trivial logic behind every `execute` — no thin pass-throughs
 - A storefront that is itself excellent for the target users (WCAG 2.2 AA), not merely
   agent-drivable
+- Blind and low-vision shoppers get more than "the screen reader works": authored
+  non-visual descriptions, help telling similar products apart, and a page that
+  restructures itself on request
 - A judge with zero context reaches a working session in under 60 seconds
 - Every agent action produces a visible on-screen state change (required for the demo video)
 - Runs on Chrome 149+ with `chrome://flags/#enable-webmcp-testing`, and in ChatGPT's in-app browser
@@ -57,7 +61,7 @@ of them at runtime via `update_shopper_profile`.
 |---|---|
 | **Ren** — limited grip strength (rheumatoid arthritis) | `maxGripTorqueNm: 1.2`, `maxGraspSpanMm: 70`, `maxLiftWeightG: 2000` |
 | **Devi** — one-handed after stroke | `oneHandedOnly: true`, `tremor: "moderate"`, `maxReachHeightCm: 140` |
-| **Sam** — low vision, screen reader user | `minTextContrastRatio: 7.0`, `usesScreenReader: true`, `needsTactileMarkings: true` |
+| **Sam** — low vision, screen reader user | `minTextContrastRatio: 7.0`, `usesScreenReader: true`, `needsTactileMarkings: true`, `avoidAllergens: ["nuts"]` |
 
 Onboarding is **both** paths: persona presets are the fast path; an agent-led interview
 can build or refine a profile on top of a preset.
@@ -114,9 +118,36 @@ type Product = {
     screenReaderTested: Claim<boolean>
     requiresTwoHands: Claim<boolean>
   }
+  description: ProductDescription
   allergens: string[]
 }
 ```
+
+### 5.2.1 Non-visual description
+
+Product photography carries most of the information in e-commerce, and alt text is
+almost always useless. A blind shopper is rarely blocked by navigation — they are
+blocked because nobody ever described what the thing physically is. This block is the
+answer to that.
+
+```ts
+type ProductDescription = {
+  depth: "full" | "basic"
+  physicalForm: string          // always present
+  operation: string             // always present
+  sizeReference?: string        // full only
+  tactileLandmarks?: string     // full only
+  distinguishability?: string   // full only
+  visualAppearance?: string     // full only
+  colorContrastNote?: string    // full only
+}
+```
+
+Descriptions are written in **tactile and operational terms first**, visual terms second.
+
+`depth: "basic"` products carry only `physicalForm` and `operation`. `describe_product`
+reports the depth back to the agent rather than padding thin data — the same honesty
+rule the fit engine applies to `unknown` claims.
 
 ### 5.3 Profile
 
@@ -146,6 +177,30 @@ type Profile = {
 ```
 
 The **hard vs. soft** split is load-bearing — it drives the confirmation tiers in §8.
+
+### 5.3.1 Display mode
+
+Presentation is deliberately **separate from capabilities**. A capability describes a
+body; a display mode describes a rendering. Keeping them apart means an agent can act on
+"make this easier to read" without needing to understand the capability schema, and
+means changing presentation never silently re-scores the catalog.
+
+```ts
+type DisplayMode = {
+  textScale: 1 | 1.25 | 1.5 | 2
+  contrast: "standard" | "high" | "inverted"
+  density: "comfortable" | "spacious"
+  motion: "full" | "reduced"
+  imagery: "shown" | "hidden"    // hidden swaps images for their descriptions
+}
+```
+
+Applied as root `data-*` attributes driving CSS custom properties — no per-component
+branching. Persisted alongside the profile. Selecting a persona seeds a sensible default
+mode (Sam starts at `textScale: 1.5`, `contrast: "high"`), which the agent or human can
+then override.
+
+Initial values respect `prefers-reduced-motion` and `prefers-contrast` on first load.
 
 ### 5.4 Orders
 
@@ -237,9 +292,32 @@ honest and exactly what real accessibility shopping feels like.
 
 Precedence is top-down: `blocked` > `unverified` > `caution` > `good`.
 
+### 6.3 Adaptive output
+
+Profile shapes the output of **every** read tool, not just `describe_product`. The
+system speaks to your profile as a property of the whole design, rather than as a
+one-off feature.
+
+A single `emphasisOrder(profile) → ruleId[]` function ranks which dimensions lead:
+
+| Profile signal | Leads with |
+|---|---|
+| `usesScreenReader` | operation, tactile landmarks, `screen-reader` and `tactile` verdicts |
+| `minTextContrastRatio` set | `contrast` verdict, `colorContrastNote`, visual appearance |
+| `oneHandedOnly` / low `maxGripTorqueNm` | `one-handed`, `grip-torque`, `grasp-span` verdicts |
+| `tremor >= moderate` | `tremor-controls` verdict, control type |
+
+Consumed by `search_products` (result ordering within a fit state, and which attribute
+is summarised on each card), `check_product_fit` (verdict ordering), `compare_products`
+(column selection), and `describe_product` (field ordering).
+
+**Constraint: emphasis reorders and selects, it never omits a `fail` or changes a fit
+state.** Adaptation is presentation, never suppression — a blocked item is blocked for
+everyone who sees it.
+
 ---
 
-## 7. Tool surface — 12 tools
+## 7. Tool surface — 14 tools
 
 Registered via `document.modelContext.registerTool()`, with a feature-detect fallback to
 the deprecated `navigator.modelContext`. Registration passes an `AbortSignal` for
@@ -264,6 +342,28 @@ human-readable account of what changed.
 | 10 | `list_orders` | ✅ | `{ status? }` | Orders with per-line cancellability and return eligibility |
 | 11 | `cancel_order` | | `{ orderId, productIds?, confirm }` | Gated. Validates window, whole-or-partial, recomputes refund |
 | 12 | `request_return` | | `{ orderId, productIds[], resolution, reasonCode, note?, confirm }` | Gated. Checks eligibility; `refund` computes amount; `replacement` runs the fit engine to propose an item that actually works |
+| 13 | `describe_product` | ✅ | `{ productId, compareTo?[] }` | Non-visual description ordered by `emphasisOrder`; computes confusable neighbours and diffs them; reports `descriptionDepth` |
+| 14 | `set_display_mode` | | `{ textScale?, contrast?, density?, motion?, imagery? }` | Applies presentation change; returns the resulting mode and what visibly changed |
+
+### 7.0 `describe_product` detail
+
+Not a lookup. `execute` does three things:
+
+1. Selects and orders description fields via `emphasisOrder(profile)` — a screen-reader
+   user gets operation and tactile landmarks first, colour prose dropped; a low-vision
+   user gets appearance, size, and the contrast note first
+2. Computes **confusable neighbours**: catalog or cart items in the same category whose
+   `physicalForm` and `graspSpanMm` fall within a similarity threshold. Explicit
+   `compareTo` ids are always included.
+3. Diffs those neighbours on discriminating features and returns the differences
+
+Step 3 is the point. *"How will I tell this apart from the conditioner once it's in my
+bathroom?"* is a genuine daily problem, and answering it requires actually comparing
+products rather than returning a stored string. Neighbour diffing works catalog-wide
+because `physicalForm` is present on every product regardless of `depth`.
+
+Returns `descriptionDepth: "full" | "basic"` so the agent can say honestly when the data
+is thin rather than inventing detail.
 
 ### 7.1 Cancellation rules
 
@@ -302,8 +402,8 @@ This buys three properties for free:
 
 | Tier | Tools | Behavior |
 |---|---|---|
-| Read-only | 1, 3, 4, 5, 6, 8, 10 | `readOnlyHint: true`, run freely |
-| Reversible write | 2, 7 | Execute, announce, offer undo |
+| Read-only | 1, 3, 4, 5, 6, 8, 10, 13 | `readOnlyHint: true`, run freely |
+| Reversible write | 2, 7, 14 | Execute, announce, offer undo |
 | **Gated** | 9, 11, 12, and 7 when a hard constraint is violated | Return `{ status: "needs_confirmation", pendingId, detail }` **without mutating**. Human confirms in the UI; agent re-calls with `confirm: true`. |
 
 A pending confirmation renders as a focused, keyboard-reachable dialog in the activity
@@ -316,10 +416,10 @@ panel. Pending actions expire on navigation away.
 | View | Contents |
 |---|---|
 | Catalog | Grid with fit badge per card (`good` / `caution` / `unverified` / `blocked`) |
-| Product detail | Per-rule verdict table with evidence citations and confidence |
+| Product detail | Per-rule verdict table with evidence citations and confidence; **"Describe this"** panel rendering the non-visual description and neighbour diffs |
 | Cart | Lines with the reason each item was added; audit summary |
 | Orders | History with status, cancellability, return eligibility |
-| Profile | Persona picker + editable capability sliders |
+| Profile | Persona picker + editable capability sliders + display mode controls (mirroring `set_display_mode`, so human and agent share one surface) |
 | **Activity panel** | Persistent. Chronological log of agent + human actions, undo buttons, pending confirmations |
 
 The activity panel is the co-presence surface and the visual proof for the demo video.
@@ -334,9 +434,13 @@ Non-negotiable — the product's own credibility depends on it.
 - Full keyboard operability; visible focus rings; logical tab order; skip link
 - Semantic landmarks and headings; no div-soup interactive elements
 - `aria-live="polite"` for agent narration; `assertive` only for blocking confirmations
-- Respects `prefers-reduced-motion` and `prefers-color-scheme`
+- Respects `prefers-reduced-motion`, `prefers-contrast`, and `prefers-color-scheme` on
+  first load (they seed `DisplayMode`; explicit changes thereafter win)
 - Usable at 200% zoom and at 320px width
 - Fit badges never rely on color alone — icon + text label always present
+- All five `DisplayMode` axes verified: `axe-core` passes and layout holds at
+  `textScale: 2` + `contrast: "inverted"` + `density: "spacious"`
+- `imagery: "hidden"` renders the description block in place of the image, not an empty box
 
 ---
 
@@ -350,6 +454,22 @@ Deliberate composition:
 - At least 8 products carry `null` claims (drives `unverified`)
 - Each category holds a viable alternative for its blocked items (so `find_alternative`
   and replacement returns always have something real to offer)
+
+### 11.1 Description authoring scope
+
+| Depth | Count | Fields |
+|---|---|---|
+| `full` | ~25 — everything on the demo path, plus every product reachable as an alternative or replacement from it | All 7 |
+| `basic` | ~45 | `physicalForm`, `operation` |
+
+Chosen to keep authoring tractable. The exposure is that a judge wandering off the
+scripted path meets a thin description — handled by returning `descriptionDepth: "basic"`
+so the agent states the limitation rather than confabulating. Confusable-neighbour
+diffing is unaffected, since it keys on `physicalForm` and `graspSpanMm`, both universal.
+
+At least three `full` products must be near-identical in form (e.g. shampoo /
+conditioner / body wash in the same bottle) so neighbour diffing has a genuinely hard
+case to solve on camera.
 
 ---
 
@@ -369,7 +489,8 @@ Deliberate composition:
 ```
 src/
   data/        catalog.ts, personas.ts, seed-orders.ts
-  engine/      rules.ts, evaluate.ts, aggregate.ts, alternatives.ts   ← pure, no I/O
+  engine/      rules.ts, evaluate.ts, aggregate.ts, alternatives.ts,
+               emphasis.ts, neighbours.ts                             ← pure, no I/O
   store/       reducer.ts, actions.ts, selectors.ts, persist.ts
   mcp/         register.ts, tools/*.ts, confirm.ts
   ui/          views, components, live-region.tsx
@@ -387,7 +508,8 @@ lives in `engine/`, which is why it is testable in isolation.
 |---|---|---|
 | Fit engine | Vitest | Every rule: pass, fail, and `unknown` branch |
 | Aggregation | Vitest | Precedence order across all four states |
-| Tool adapters | Vitest | Schema validation, gating, refusal paths |
+| Emphasis / neighbours | Vitest | Ordering per persona; neighbour selection threshold; the near-identical-form hard case |
+| Tool adapters | Vitest | Schema validation, gating, refusal paths, `descriptionDepth` reporting |
 | Accessibility | Playwright + `axe-core` | Zero violations on all six views |
 | Keyboard | Playwright | Full purchase flow without a mouse |
 
@@ -408,22 +530,32 @@ TDD applies to `engine/` — rules are written test-first.
 
 ## 15. Demo video arc (< 3 min)
 
-1. Pick persona **Ren** — one click, session live
-2. `search_products "pasta sauce"` — cards render with fit badges, one `blocked`
-3. `check_product_fit` on the blocked jar — torque and cap-diameter reasons with citations
-4. `find_alternative` — a pull-tab jar that passes
-5. `add_to_cart` with reason → activity panel narrates it
-6. Attempt `add_to_cart` on a hard-blocked item → **confirmation gate fires**
-7. `review_cart` → audit surfaces an allergen conflict
-8. `checkout` → gated, confirmed, order created
-9. `cancel_order` on a **shipped** order → **tool correctly refuses**, redirects to returns
-10. `request_return` with `replacement` → engine proposes an item that actually fits
+1. Pick persona **Sam** (low vision, screen reader) — one click, session live
+2. `set_display_mode` → whole page visibly transforms (large text, high contrast, images
+   swapped for descriptions). The clearest possible proof a tool call did something real.
+3. `search_products "pasta sauce"` — cards render with fit badges and contrast-first
+   summaries; one `blocked`
+4. `describe_product` on a jar → non-visual description, then the shampoo/conditioner/
+   body-wash confusable case: *"here's how you'll tell them apart by touch"*
+5. `check_product_fit` on the blocked jar — verdicts, contrast reason leads for Sam
+6. `find_alternative` → a product that passes
+7. `add_to_cart` with reason → activity panel narrates it
+8. Attempt `add_to_cart` on a hard-blocked item → **confirmation gate fires**
+9. `review_cart` → audit surfaces an allergen conflict
+10. `checkout` → gated, confirmed, order created
+11. `cancel_order` on a **shipped** order → **tool correctly refuses**, redirects to returns
+12. `request_return` with `replacement` → engine proposes an item that actually fits
 
 Closing image: the activity panel showing the full reasoned trail.
+
+At 12 steps this is tight for 3 minutes — steps 6–9 compress to a brisk montage; the
+narration budget goes to steps 2, 4, and 11.
 
 ---
 
 ## 16. Out of scope
 
 Real payments · real retail data · returns-feedback learning · multi-user accounts ·
-server-side persistence · shipping logistics · i18n beyond English.
+server-side persistence · shipping logistics · i18n beyond English · AI-generated image
+descriptions (all descriptions are hand-authored) · full-depth descriptions for the
+whole catalog (§11.1).

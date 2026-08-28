@@ -26,9 +26,20 @@
   --color-fit-unverified: #55555c;
   --color-fit-blocked: #a11020;
 
-  /* Typography */
+  /* Typography — one type scale, all sizes derived from the base. The base
+   * multiplies by --text-scale, so every step tracks the display-mode setting. */
   --text-scale: 1;
-  --font-size-base: calc(1rem * var(--text-scale));
+  --font-size-base: calc(1.0625rem * var(--text-scale));
+  --font-size-sm: calc(var(--font-size-base) * 0.875);
+  --font-size-lg: calc(var(--font-size-base) * 1.25);
+  --font-size-h2: calc(var(--font-size-base) * 1.5);
+  --font-size-h1: calc(var(--font-size-base) * 2);
+  --line-height: 1.6;
+  --font-family:
+    system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Minimum interactive target (WCAG 2.2 AA — 24px min, 44px comfortable). */
+  --target-min: 44px;
 
   /* Spacing / density */
   --space-unit: 0.25rem;
@@ -90,9 +101,9 @@
 :root[data-motion="reduced"] *,
 :root[data-motion="reduced"] *::before,
 :root[data-motion="reduced"] *::after {
-  animation-duration: 0.001ms !important;
+  animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important;
+  transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
 
@@ -105,8 +116,12 @@
   }
 }
 
-/* ---- imagery ---- */
-:root[data-imagery="hidden"] img.product-photo {
+/* ---- imagery ----
+ * `imagery: "hidden"` swaps every product photo for its authored non-visual
+ * description block (spec §5.3.1, §10) — never an empty box. Both the element
+ * and the class form are covered so callers can use either. */
+:root[data-imagery="hidden"] img.product-photo,
+:root[data-imagery="hidden"] .product-photo {
   display: none;
 }
 .product-photo-fallback {
@@ -125,14 +140,46 @@ body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-family);
   font-size: var(--font-size-base);
-  line-height: 1.5;
+  line-height: var(--line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  line-height: 1.2;
+  margin: 0 0 var(--density-gap);
+}
+h2 {
+  font-size: var(--font-size-h2);
+  line-height: 1.25;
+  margin: 0 0 var(--density-gap);
+}
+h3 {
+  font-size: var(--font-size-lg);
+  line-height: 1.3;
+  margin: 0 0 var(--density-gap);
 }
 
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---- visually-hidden (sr-only) ---- */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---- skip link ---- */
@@ -153,16 +200,65 @@ body {
 /* ---- shell ---- */
 .app-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--density-gap);
   padding: var(--density-pad);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 2px solid var(--color-border);
   background: var(--color-surface);
 }
 .app-title {
   font-weight: 700;
-  font-size: calc(var(--font-size-base) * 1.25);
+  font-size: var(--font-size-lg);
 }
+.app-profile {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.app-nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 3);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.app-nav-link:hover {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+}
+.app-nav-link[aria-current="page"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
 .app-main {
   padding: var(--density-pad);
+  max-width: 72rem;
+  margin: 0 auto;
+}
+.placeholder-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.app-activity {
+  padding: var(--density-pad);
+  border-top: 2px solid var(--color-border);
+  background: var(--color-surface);
 }

@@ -262,3 +262,183 @@ h3 {
   border-top: 2px solid var(--color-border);
   background: var(--color-surface);
 }
+
+/* ---- fit badge ----
+ * Never colour alone (spec §10): every badge is border + icon + text. The
+ * colour tokens shift under [data-contrast="high"] / "inverted" (see the
+ * palette blocks above), and the border keeps the badge legible when colour
+ * perception fails entirely. */
+.fit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+  padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 2);
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.fit-badge-icon {
+  font-size: 1em;
+  font-weight: 700;
+}
+.fit-badge[data-fit="good"] {
+  color: var(--color-fit-good);
+}
+.fit-badge[data-fit="caution"] {
+  color: var(--color-fit-caution);
+}
+.fit-badge[data-fit="unverified"] {
+  color: var(--color-fit-unverified);
+}
+.fit-badge[data-fit="blocked"] {
+  color: var(--color-fit-blocked);
+}
+
+/* ---- product grid + card ---- */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--density-gap);
+  list-style: none;
+  margin: var(--density-gap) 0 0;
+  padding: 0;
+}
+.product-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit) * 2);
+  padding: var(--density-pad);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.product-photo {
+  width: 100%;
+  height: 8rem;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--color-border);
+}
+.product-photo-fallback {
+  padding: calc(var(--space-unit) * 3);
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  font-size: var(--font-size-sm);
+}
+.product-card-name {
+  margin: 0;
+}
+.product-card-brand,
+.product-card-price {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.product-card-price {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.product-card-link {
+  align-self: flex-start;
+  min-height: var(--target-min);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 3);
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- category filter ---- */
+.category-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--density-gap);
+  margin: 0;
+  padding: var(--density-pad);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.category-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+  min-height: var(--target-min);
+}
+.catalog-count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ---- verdict table ---- */
+.verdict-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--density-gap) 0;
+}
+.verdict-table caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: calc(var(--space-unit) * 2);
+}
+.verdict-table th,
+.verdict-table td {
+  padding: calc(var(--space-unit) * 3);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.verdict-table thead th {
+  background: var(--color-surface);
+}
+.status-pill {
+  display: inline-block;
+  padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 2);
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.status-pill[data-status="pass"] {
+  color: var(--color-fit-good);
+}
+.status-pill[data-status="fail"] {
+  color: var(--color-fit-blocked);
+}
+.status-pill[data-status="unknown"] {
+  color: var(--color-fit-unverified);
+}
+.evidence summary {
+  cursor: pointer;
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+
+/* ---- describe panel ---- */
+.describe-panel {
+  margin: var(--density-gap) 0;
+}
+.describe-toggle {
+  min-height: var(--target-min);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 4);
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.describe-body {
+  padding-top: var(--density-gap);
+}
+.describe-note {
+  font-style: italic;
+  color: var(--color-text-muted);
+}

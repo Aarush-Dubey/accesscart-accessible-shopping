@@ -18,6 +18,8 @@ import { McpBridge } from "./mcp/McpBridge";
 import { LiveRegion } from "./ui/LiveRegion";
 import { useRoute, type Route } from "./ui/nav";
 import { applyDisplayMode, readSystemPreferences } from "./ui/displayMode";
+import { CatalogView } from "./ui/views/CatalogView";
+import { ProductView } from "./ui/views/ProductView";
 
 const NAV_ITEMS: { route: Route; label: string }[] = [
   { route: "catalog", label: "Catalog" },
@@ -26,9 +28,10 @@ const NAV_ITEMS: { route: Route; label: string }[] = [
   { route: "profile", label: "Profile" },
 ];
 
-const VIEW_META: Record<Route, { heading: string; task: string }> = {
-  catalog: { heading: "Catalog", task: "Task 13" },
-  product: { heading: "Product detail", task: "Task 14" },
+const PLACEHOLDER_META: Record<
+  "cart" | "orders" | "profile",
+  { heading: string; task: string }
+> = {
   cart: { heading: "Cart", task: "Task 15" },
   orders: { heading: "Orders", task: "Task 15" },
   profile: { heading: "Profile", task: "Task 15" },
@@ -41,13 +44,14 @@ function RouteView({
   route: Route;
   productId: string | null;
 }) {
-  const meta = VIEW_META[route];
+  if (route === "catalog") return <CatalogView />;
+  if (route === "product") {
+    return productId ? <ProductView productId={productId} /> : <CatalogView />;
+  }
+  const meta = PLACEHOLDER_META[route];
   return (
     <section aria-labelledby="view-heading">
       <h1 id="view-heading">{meta.heading}</h1>
-      {route === "product" && (
-        <p>Product: {productId ?? "(none selected)"}</p>
-      )}
       <p className="placeholder-note">Built in {meta.task}.</p>
     </section>
   );

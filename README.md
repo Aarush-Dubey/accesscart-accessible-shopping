@@ -7,8 +7,7 @@ in-browser agent can shop, compare fit, and manage orders on the shopper's behal
 
 ## Hosted demo
 
-This app is designed for private deployment with ChatGPT Sites. The published
-URL is added here after the first Sites deployment.
+Private production URL: https://accesscart-accessible-shopping.iotlabprojects2026.chatgpt.site
 
 ## Local setup
 

@@ -88,7 +88,8 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
       }
 
       const profile = deps.getState().profile;
-      const fit = aggregate(evaluate(product, profile));
+      const verdicts = evaluate(product, profile);
+      const fit = aggregate(verdicts);
 
       const action = {
         type: "ADD_TO_CART" as const,
@@ -98,19 +99,32 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
         actor: "agent" as const,
       };
 
-      if (fit === "blocked" && confirm !== true) {
-        const verdicts = evaluate(product, profile);
+      if (fit === "blocked") {
         const lead = verdicts.find(
           (v) => v.severity === "hard" && v.status === "fail",
         );
         const detail = `Add ${quantity} × ${product.name} anyway? It is blocked for ${profile.label}${
           lead ? `: ${lead.reason}` : "."
         }`;
-        const { pendingId, promise } = deps.confirm.create("add_to_cart", detail);
-        void promise.then((confirmed) => {
-          if (confirmed) deps.dispatch(action);
-        });
-        return needsConfirmation(pendingId, detail);
+
+        if (confirm !== true) {
+          const { pendingId, promise } = deps.confirm.create(
+            "add_to_cart",
+            detail,
+          );
+          void promise.then((confirmed) => {
+            if (confirmed) deps.dispatch(action);
+          });
+          return needsConfirmation(pendingId, detail);
+        }
+
+        // `{ confirm: true }` re-call: settle the pending this handshake created
+        // so it can't linger as a phantom dialog and dispatch a second time.
+        for (const entry of deps.confirm.list()) {
+          if (entry.toolName === "add_to_cart" && entry.detail === detail) {
+            deps.confirm.reject(entry.id);
+          }
+        }
       }
 
       deps.dispatch(action);
@@ -147,6 +161,7 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
 
       const allergenConflicts: string[] = [];
       const unverifiedClaims: { productId: string; attribute: string }[] = [];
+      const seenClaim = new Set<string>();
       for (const r of rows) {
         const hits = r.product.allergens.filter((a) => avoid.includes(a));
         if (hits.length) {
@@ -156,10 +171,11 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
         }
         for (const v of r.verdicts) {
           if (v.severity === "hard" && v.status === "unknown") {
-            unverifiedClaims.push({
-              productId: r.product.id,
-              attribute: RULE_ATTRIBUTE[v.ruleId] ?? v.ruleId,
-            });
+            const attribute = RULE_ATTRIBUTE[v.ruleId] ?? v.ruleId;
+            const key = `${r.product.id}|${attribute}`;
+            if (seenClaim.has(key)) continue;
+            seenClaim.add(key);
+            unverifiedClaims.push({ productId: r.product.id, attribute });
           }
         }
       }

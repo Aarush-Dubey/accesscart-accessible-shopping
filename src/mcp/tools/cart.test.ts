@@ -35,6 +35,21 @@ describe("add_to_cart", () => {
     expect(res.status).toBe("refused");
     expect(deps.getState().cart).toHaveLength(0);
   });
+  it("settles the pending confirmation on the confirm re-call and adds once", async () => {
+    const deps = makeDeps("ren");
+    const jar = CATALOG.find((p) => p.a11y.openingMechanism.value?.requiredTorqueNm === 2.4)!;
+    const add = tool(cartTools(deps), "add_to_cart");
+
+    const first: any = await add.execute({ productId: jar.id, qty: 1, reason: "want it anyway" });
+    expect(first.status).toBe("needs_confirmation");
+    expect(deps.confirm.list()).toHaveLength(1);
+
+    const second: any = await add.execute({ productId: jar.id, qty: 1, reason: "want it anyway", confirm: true });
+    expect(second.status).toBe("ok");
+    expect(deps.confirm.list()).toHaveLength(0);
+    expect(deps.getState().cart).toHaveLength(1);
+    expect(deps.getState().cart[0]!.qty).toBe(1);
+  });
 });
 
 describe("review_cart", () => {

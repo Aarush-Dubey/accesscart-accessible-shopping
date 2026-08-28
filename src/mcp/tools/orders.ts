@@ -61,23 +61,36 @@ interface RequestReturnInput {
 }
 
 export function orderTools(deps: ToolDeps): ToolDef[] {
-  /** Shared gated shape: dispatch now on `confirm`, else defer to the promise. */
-  const gate = (
+  /**
+   * Shared gated shape. On the un-confirmed call: register a pending and defer
+   * the dispatch to the UI resolving its promise. On the `{ confirm: true }`
+   * re-call: settle any pending this same handshake created (so it can't leave a
+   * phantom dialog that would dispatch the action a second time when clicked),
+   * then dispatch synchronously. `makeAction` is a thunk so ids (`newId`) are
+   * only minted on the path that actually dispatches.
+   */
+  const gate = <A extends Action>(
     confirmed: boolean,
     toolName: string,
     detail: string,
-    action: Action,
-    buildOk: () => ToolResponse,
+    makeAction: () => A,
+    buildOk: (action: A) => ToolResponse,
   ): ToolResponse => {
     if (!confirmed) {
       const { pendingId, promise } = deps.confirm.create(toolName, detail);
       void promise.then((okd) => {
-        if (okd) deps.dispatch(action);
+        if (okd) deps.dispatch(makeAction());
       });
       return needsConfirmation(pendingId, detail);
     }
+    for (const entry of deps.confirm.list()) {
+      if (entry.toolName === toolName && entry.detail === detail) {
+        deps.confirm.reject(entry.id);
+      }
+    }
+    const action = makeAction();
     deps.dispatch(action);
-    return buildOk();
+    return buildOk(action);
   };
 
   const checkout: ToolDef = {
@@ -106,16 +119,22 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
       const detail = `Place order for £${total.toFixed(2)} (${n} item${
         n === 1 ? "" : "s"
       })?`;
-      const orderId = newId("ord");
-      const action: Action = {
-        type: "CHECKOUT",
-        orderId,
-        placedAt: state.now,
-        actor: "agent",
-      };
 
-      return gate(confirm === true, "checkout", detail, action, () =>
-        ok(`Order placed: £${total.toFixed(2)}.`, { orderId, total }),
+      return gate(
+        confirm === true,
+        "checkout",
+        detail,
+        () => ({
+          type: "CHECKOUT" as const,
+          orderId: newId("ord"),
+          placedAt: deps.getState().now,
+          actor: "agent" as const,
+        }),
+        (action) =>
+          ok(`Order placed: £${total.toFixed(2)}.`, {
+            orderId: action.orderId,
+            total,
+          }),
       );
     },
   };
@@ -181,9 +200,14 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
         .orders.find((o) => o.id === id);
       if (!order) return refused(`No order with id "${String(orderId)}".`);
 
-      if (order.status === "shipped" || order.status === "delivered") {
+      if (order.status === "shipped") {
         return refused(
           "This order has already shipped. Try request_return instead.",
+        );
+      }
+      if (order.status === "delivered") {
+        return refused(
+          "This order has already shipped or been delivered. Try request_return instead.",
         );
       }
       if (order.status === "cancelled") {
@@ -216,22 +240,27 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
           } (£${refundAmount.toFixed(2)} refund)?`
         : `Cancel order ${order.id} entirely (£${refundAmount.toFixed(2)} refund)?`;
 
-      const action: Action = {
-        type: "CANCEL_ORDER",
-        orderId: order.id,
-        productIds: partial ? ids : null,
-        actor: "agent",
-      };
+      const cancelIds: string[] | null = partial ? ids : null;
 
-      return gate(confirm === true, "cancel_order", detail, action, () =>
-        ok(
-          partial
-            ? `Removed ${ids!.length} item${
-                ids!.length === 1 ? "" : "s"
-              } from order ${order.id}. Refund: £${refundAmount.toFixed(2)}.`
-            : `Cancelled order ${order.id}. Refund: £${refundAmount.toFixed(2)}.`,
-          { orderId: order.id, refundAmount },
-        ),
+      return gate(
+        confirm === true,
+        "cancel_order",
+        detail,
+        () => ({
+          type: "CANCEL_ORDER" as const,
+          orderId: order.id,
+          productIds: cancelIds,
+          actor: "agent" as const,
+        }),
+        () =>
+          ok(
+            partial
+              ? `Removed ${ids!.length} item${
+                  ids!.length === 1 ? "" : "s"
+                } from order ${order.id}. Refund: £${refundAmount.toFixed(2)}.`
+              : `Cancelled order ${order.id}. Refund: £${refundAmount.toFixed(2)}.`,
+            { orderId: order.id, refundAmount },
+          ),
       );
     },
   };
@@ -328,16 +357,7 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
         replacementProductId = alt.product.id;
       }
 
-      const record: ReturnRecord = {
-        id: newId("ret"),
-        lineProductIds: ids,
-        resolution: res,
-        reasonCode: reasonCode as ReturnReasonCode,
-        note: typeof note === "string" ? note : "",
-        refundAmount,
-        replacementProductId,
-        createdAt: deps.getState().now,
-      };
+      const noteText = typeof note === "string" ? note : "";
 
       const detail =
         res === "refund"
@@ -348,25 +368,37 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
               productById(replacementProductId ?? "")?.name ?? replacementProductId
             }) on order ${view.id}?`;
 
-      const action: Action = {
-        type: "REQUEST_RETURN",
-        orderId: view.id,
-        record,
-        actor: "agent",
-      };
-
-      return gate(confirm === true, "request_return", detail, action, () =>
-        ok(
-          res === "refund"
-            ? `Return filed: £${(refundAmount ?? 0).toFixed(2)} refund on order ${
-                view.id
-              }.`
-            : `Return filed: replacement ${
-                productById(replacementProductId ?? "")?.name ??
-                replacementProductId
-              } on order ${view.id}.`,
-          { record },
-        ),
+      return gate(
+        confirm === true,
+        "request_return",
+        detail,
+        () => ({
+          type: "REQUEST_RETURN" as const,
+          orderId: view.id,
+          record: {
+            id: newId("ret"),
+            lineProductIds: ids,
+            resolution: res,
+            reasonCode: reasonCode as ReturnReasonCode,
+            note: noteText,
+            refundAmount,
+            replacementProductId,
+            createdAt: deps.getState().now,
+          } satisfies ReturnRecord,
+          actor: "agent" as const,
+        }),
+        (action) =>
+          ok(
+            res === "refund"
+              ? `Return filed: £${(refundAmount ?? 0).toFixed(2)} refund on order ${
+                  view.id
+                }.`
+              : `Return filed: replacement ${
+                  productById(replacementProductId ?? "")?.name ??
+                  replacementProductId
+                } on order ${view.id}.`,
+            { record: action.record },
+          ),
       );
     },
   };

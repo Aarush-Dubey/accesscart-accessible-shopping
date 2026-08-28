@@ -22,6 +22,7 @@
 - **License:** MIT, `LICENSE` at repo root.
 - **All user-facing copy in English.**
 - **Adaptive output constraint:** emphasis reorders/selects output fields; it must never omit a `fail` verdict or change a computed `FitState`.
+- **Gated tools are human-only (ruling C6, 2026-08-28):** `checkout`, `cancel_order`, `request_return`, and `add_to_cart` on a hard-constraint violation have **no `confirm` input parameter**. `execute` registers a pending confirmation via `deps.confirm.create(...)`, `await`s the returned promise, and only then dispatches (on `true`) or returns `refused("Cancelled by the shopper.")` (on `false` / `clearAll`). The agent cannot self-confirm. This supersedes the `{ confirm: true }` re-call path described in the Task 10 / Task 16 text below.
 - **Commit after every task.** Conventional Commits style. End commit messages with `Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>`.
 
 ---

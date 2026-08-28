@@ -336,7 +336,7 @@ human-readable account of what changed.
 | 4 | `check_product_fit` | ✅ | `{ productId }` | Full per-rule verdict list with evidence citations and confidence |
 | 5 | `compare_products` | ✅ | `{ productIds[] }` | N-way comparison restricted to dimensions this profile actually cares about |
 | 6 | `find_alternative` | ✅ | `{ productId, excludeRules?[] }` | Same-category candidates that pass the rules the original failed |
-| 7 | `add_to_cart` | | `{ productId, qty, reason }` | Requires a reason; hard-constraint violation returns `needs_confirmation` without mutating |
+| 7 | `add_to_cart` | | `{ productId, qty, reason }` | Requires a reason; on a hard-constraint violation the tool awaits a human confirmation before adding (no self-confirm) |
 | 8 | `review_cart` | ✅ | — | Audit: per-line fit, total vs. budget, allergen conflicts, unverified claims |
 | 9 | `checkout` | | `{ confirm }` | Gated. Creates order, clears cart, emits accessible order summary |
 | 10 | `list_orders` | ✅ | `{ status? }` | Orders with per-line cancellability and return eligibility |
@@ -404,10 +404,12 @@ This buys three properties for free:
 |---|---|---|
 | Read-only | 1, 3, 4, 5, 6, 8, 10, 13 | `readOnlyHint: true`, run freely |
 | Reversible write | 2, 7, 14 | Execute, announce, offer undo |
-| **Gated** | 9, 11, 12, and 7 when a hard constraint is violated | Return `{ status: "needs_confirmation", pendingId, detail }` **without mutating**. Human confirms in the UI; agent re-calls with `confirm: true`. |
+| **Gated** | 9, 11, 12, and 7 when a hard constraint is violated | The tool **cannot self-confirm**. `execute` registers a pending confirmation, does **not** mutate, and **awaits the human's decision** in the UI. A human Confirm resolves it → the tool then dispatches and returns `{ status: "ok", ... }`. A human Cancel (or navigating away) resolves it negatively → the tool returns `{ status: "refused", reason: "Cancelled by the shopper." }` and never mutates. There is no `confirm` input parameter — the agent has no way to bypass the human. |
 
 A pending confirmation renders as a focused, keyboard-reachable dialog in the activity
-panel. Pending actions expire on navigation away.
+panel. The agent's tool call is genuinely blocked on the person: this is what makes a
+gated action a shared decision rather than an agent action the human merely witnesses.
+Pending confirmations resolve negatively on navigation away.
 
 ---
 

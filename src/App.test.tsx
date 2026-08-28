@@ -23,6 +23,8 @@ describe("App shell", () => {
     expect(container.querySelectorAll("aside")).toHaveLength(1);
     const skip = screen.getByRole("link", { name: /skip to content/i });
     expect(skip).toHaveAttribute("href", "#main");
+    // The skip link must be able to move focus into <main>.
+    expect(container.querySelector("main")).toHaveAttribute("tabindex", "-1");
   });
 
   it("navigates when a nav control is activated", () => {
@@ -39,7 +41,8 @@ describe("App shell", () => {
 
   it("applies the display mode to the document element", () => {
     renderApp();
-    expect(document.documentElement.dataset.contrast).toBeDefined();
-    expect(document.documentElement.dataset.textScale).toBeDefined();
+    expect(document.documentElement.dataset.contrast).toBe("standard");
+    expect(document.documentElement.dataset.textScale).toBe("1");
+    expect(document.documentElement.dataset.motion).toBe("full");
   });
 });

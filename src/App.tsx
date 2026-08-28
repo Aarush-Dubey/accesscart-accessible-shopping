@@ -8,16 +8,16 @@
  * activity log + confirmation dialog host and feeds `LiveRegion`'s assertive
  * channel.
  *
- * The view components (Tasks 13–15) do not exist yet — each route renders a
- * labelled placeholder so the shell, routing, and a11y wiring are testable now.
+ * `catalog` / `product` render Task 13's real views; `cart` / `orders` /
+ * `profile` render labelled placeholders until Task 15.
  */
-import { useEffect, useRef } from "react";
-import { useStore, useDispatch } from "./store/StoreProvider";
+import { useEffect } from "react";
+import { useStore } from "./store/StoreProvider";
 import { ConfirmProvider } from "./mcp/ConfirmContext";
 import { McpBridge } from "./mcp/McpBridge";
 import { LiveRegion } from "./ui/LiveRegion";
 import { useRoute, type Route } from "./ui/nav";
-import { applyDisplayMode, readSystemPreferences } from "./ui/displayMode";
+import { applyDisplayMode } from "./ui/displayMode";
 import { CatalogView } from "./ui/views/CatalogView";
 import { ProductView } from "./ui/views/ProductView";
 
@@ -60,30 +60,12 @@ function RouteView({
 function Shell() {
   const profileLabel = useStore((s) => s.profile.label);
   const displayMode = useStore((s) => s.displayMode);
-  const dispatch = useDispatch();
   const { route, productId, go } = useRoute();
 
-  // Seed the display mode from OS-level accessibility preferences once, on
-  // first mount. Choice: we always dispatch the `readSystemPreferences()`
-  // patch, even when the user had explicit prefs persisted from a prior
-  // session. The patch only ever carries `motion: "reduced"` and/or
-  // `contrast: "high"` — re-asserting the operating system's reduced-motion /
-  // high-contrast request over a persisted mode is the correct default (spec
-  // §10: system prefs seed the mode; explicit *in-app* changes thereafter win,
-  // and any such change re-persists and is re-applied on the next render).
-  // `seeded` guards against a second dispatch under StrictMode's effect
-  // double-invoke, which would append a duplicate activity entry.
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (seeded.current) return;
-    seeded.current = true;
-    const patch = readSystemPreferences();
-    if (Object.keys(patch).length > 0) {
-      dispatch({ type: "SET_DISPLAY_MODE", patch, actor: "human" });
-    }
-  }, [dispatch]);
-
-  // Apply the display mode to <html> on mount and on every change.
+  // Apply the display mode to <html> on mount and on every change. The mode is
+  // seeded from OS `prefers-*` at store-hydration time (first load only, no
+  // activity entry) by `<StoreProvider seedDisplayMode={readSystemPreferences()}>`
+  // in `main.tsx`; explicit in-app changes thereafter win and re-persist.
   useEffect(() => {
     applyDisplayMode(displayMode);
   }, [displayMode]);
@@ -115,7 +97,7 @@ function Shell() {
         </nav>
         <span className="app-profile">{profileLabel}</span>
       </header>
-      <main id="main" className="app-main">
+      <main id="main" className="app-main" tabIndex={-1}>
         <RouteView route={route} productId={productId} />
       </main>
       <aside aria-label="Activity" className="app-activity">

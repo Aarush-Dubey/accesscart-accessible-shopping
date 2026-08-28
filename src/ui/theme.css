@@ -59,6 +59,9 @@
   --color-border: #000000;
   --color-accent: #0b3d70;
   --color-focus: #000000;
+  /* Fit tokens re-tuned to clear 7:1 on white (the standard-contrast greens/
+   * ambers sit at ~6.4:1). Used by .fit-badge / .status-pill [data-fit]. */
+  --color-fit-good: #0f5c23;
   --color-fit-caution: #6b4600;
 }
 

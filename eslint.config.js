@@ -44,4 +44,16 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The UI layer may import store/engine/data/types + React, but never the
+    // WebMCP layer: presentation must not depend on tool wiring (spec §12.1).
+    // `src/App.tsx` is the composition root, not `src/ui/**`, so it is exempt.
+    files: ["src/ui/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["**/mcp/**"] },
+      ],
+    },
+  },
 );

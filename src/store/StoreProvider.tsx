@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
+import type { DisplayMode } from "../types";
 import type { Action, ActivityEntry, State } from "./actions";
 import { initialState } from "./actions";
 import { reducer } from "./reducer";
@@ -63,15 +64,30 @@ function useStoreContext(hook: string): Store {
 
 export function StoreProvider({
   children,
+  seedDisplayMode,
 }: {
   children: ReactNode;
+  /**
+   * First-load-only display-mode seed (OS `prefers-*` — see
+   * `readSystemPreferences`). Applied **only** when there is no persisted
+   * state: a returning user's explicit in-app choices always win (spec §10).
+   * Baked into the initial snapshot, so it never produces an `ActivityEntry`
+   * or an undo target.
+   */
+  seedDisplayMode?: Partial<DisplayMode>;
 }): ReactNode {
   // Hydrate once: `loadState()` on mount, `initialState()` as fallback. The
   // lazy `useState` initializer runs a single time for the life of the
   // provider; the store instance is never replaced, so the setter is unused.
-  const [store] = useState<Store>(() =>
-    createStore(loadState() ?? initialState()),
-  );
+  const [store] = useState<Store>(() => {
+    const persisted = loadState();
+    if (persisted) return createStore(persisted);
+    const base = initialState();
+    return createStore({
+      ...base,
+      displayMode: { ...base.displayMode, ...(seedDisplayMode ?? {}) },
+    });
+  });
 
   // Debounced persistence: schedule a `saveState` on every change, resetting the
   // timer each time; flush nothing on unmount but clear the pending timer.

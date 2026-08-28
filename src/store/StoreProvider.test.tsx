@@ -8,6 +8,7 @@ import {
   useLatestActivity,
 } from "./StoreProvider";
 import { PERSIST_KEY } from "./persist";
+import { initialState } from "./actions";
 
 // jsdom in this setup does not expose a Storage implementation, so back the
 // `localStorage` global with a minimal in-memory store for these tests
@@ -195,6 +196,47 @@ describe("StoreProvider", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("seeds displayMode from seedDisplayMode on a genuine first load, with no activity entry", () => {
+    function Probe2() {
+      const motion = useStore((s) => s.displayMode.motion);
+      const activityLen = useStore((s) => s.activity.length);
+      return (
+        <span>
+          {motion}:{activityLen}
+        </span>
+      );
+    }
+
+    render(
+      <StoreProvider seedDisplayMode={{ motion: "reduced" }}>
+        <Probe2 />
+      </StoreProvider>,
+    );
+    // Baked into the initial snapshot — not dispatched.
+    expect(screen.getByText("reduced:0")).toBeInTheDocument();
+  });
+
+  it("ignores seedDisplayMode when persisted state exists (explicit choice wins)", () => {
+    const persisted = initialState();
+    persisted.displayMode = { ...persisted.displayMode, motion: "full" };
+    localStorage.setItem(
+      PERSIST_KEY,
+      JSON.stringify({ __v: 1, state: persisted }),
+    );
+
+    function Probe3() {
+      const motion = useStore((s) => s.displayMode.motion);
+      return <span>motion:{motion}</span>;
+    }
+
+    render(
+      <StoreProvider seedDisplayMode={{ motion: "reduced" }}>
+        <Probe3 />
+      </StoreProvider>,
+    );
+    expect(screen.getByText("motion:full")).toBeInTheDocument();
   });
 
   it("throws when hooks are used outside a StoreProvider", () => {

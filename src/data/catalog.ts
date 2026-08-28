@@ -34,6 +34,12 @@ const EV_MFR: Evidence = {
   verifiedAt: "2026-08-01",
 };
 
+const EV_ESTIMATED: Evidence = {
+  source: "inferred",
+  detail: "Estimated from product photography; not directly measured",
+  verifiedAt: "2026-08-01",
+};
+
 function claim<T>(value: T, confidence = 0.9): Claim<T> {
   return { value, evidence: EV_MFR, confidence };
 }
@@ -327,7 +333,7 @@ export const CATALOG: Product[] = [
       opening: open("none", 0, 0, true),
       weightG: 950,
       graspSpanMm: 40,
-      controlType: "physical-button",
+      controlType: "touchscreen",
       textContrastRatio: 6.5,
       tactileMarkings: true,
       screenReaderTested: null,
@@ -335,7 +341,7 @@ export const CATALOG: Product[] = [
     }),
     description: basicDesc(
       "A light handheld mixer with a pistol-style grip and two clip-in beaters.",
-      "Hold in one hand and press the speed buttons under the thumb.",
+      "Hold in one hand and set the speed on the small touchscreen strip with the thumb.",
     ),
   },
   {
@@ -547,16 +553,22 @@ export const CATALOG: Product[] = [
     imageAlt: "A 450 ml bottle of green washing-up liquid with a flip-top nozzle.",
     stock: 50,
     allergens: [],
-    a11y: a11y({
-      opening: open("flip-top", 32, 0.3, true),
-      weightG: 500,
-      graspSpanMm: 50,
-      controlType: "none",
-      textContrastRatio: 5.5,
-      tactileMarkings: false,
-      screenReaderTested: false,
-      requiresTwoHands: false,
-    }),
+    a11y: {
+      ...a11y({
+        opening: open("flip-top", 32, 0.3, true),
+        weightG: 500,
+        graspSpanMm: 50,
+        controlType: "none",
+        textContrastRatio: 5.5,
+        tactileMarkings: false,
+        screenReaderTested: false,
+        requiresTwoHands: false,
+      }),
+      // Grasp width is estimated from photos, not measured: a low-confidence
+      // pass that lands Ren in `caution` rather than `good` (spec §6.2 — a hard
+      // rule that passes with confidence < 0.6).
+      graspSpanMm: { value: 50, evidence: EV_ESTIMATED, confidence: 0.5 },
+    },
     description: basicDesc(
       "A slim 450 ml bottle with a small push-pull flip nozzle on top.",
       "Flick the nozzle open with a thumbnail and squeeze one-handed.",
@@ -572,7 +584,9 @@ export const CATALOG: Product[] = [
     stock: 34,
     allergens: [],
     a11y: a11y({
-      opening: open("none", 0, 0, true),
+      // Opening mechanism undocumented: Devi (one-handed, her only hard rule)
+      // lands in `unverified` here, and Sam likewise via the null tactile claim.
+      opening: null,
       weightG: 780,
       graspSpanMm: 82,
       controlType: "physical-button",

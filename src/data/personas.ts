@@ -57,7 +57,12 @@ export const PERSONAS: Record<"ren" | "devi" | "sam", Profile> = {
       needsTactileMarkings: true,
     },
     preferences: { budgetCeiling: null, avoidAllergens: ["nuts"] },
-    hardConstraints: ["avoidAllergens"],
+    // `needsTactileMarkings` is hard: with no usable vision, a product that has
+    // no tactile way to identify it — or whose tactile markings are simply
+    // undocumented — is blocking / unverifiable, not a soft caution. This is
+    // also what lets Sam reach every fit state in the catalog (spec §6.2, §11):
+    // `allergens` is her only other hard rule and it has no `unknown` branch.
+    hardConstraints: ["avoidAllergens", "needsTactileMarkings"],
   },
 };
 

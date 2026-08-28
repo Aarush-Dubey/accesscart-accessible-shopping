@@ -58,6 +58,19 @@ describe("CatalogView", () => {
     expect(after).not.toEqual(before);
   });
 
+  it("nests headings without skipping a level (h1 → h2 → h3)", () => {
+    renderCatalog();
+    const levels = screen
+      .getAllByRole("heading")
+      .map((h) => Number(h.tagName[1]));
+    expect(levels[0]).toBe(1);
+    for (let i = 1; i < levels.length; i++) {
+      expect(levels[i]! - levels[i - 1]!).toBeLessThanOrEqual(1);
+    }
+    expect(levels).toContain(2);
+    expect(levels).toContain(3);
+  });
+
   it("removes pantry cards when the pantry category is unchecked", () => {
     const { container } = renderCatalog();
     const pantryCount = CATALOG.filter((p) => p.category === "pantry").length;

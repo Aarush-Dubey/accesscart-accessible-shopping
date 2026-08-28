@@ -5,36 +5,24 @@
  * cannot: *"in the order that matters to me, what is this thing?"* and *"once
  * it is on my shelf, how do I tell it apart from its neighbours?"*
  *
- * - The sentence order comes from `emphasisOrder(profile)` — the same adaptive
- *   ranking every other read tool uses (spec §6.3). `physicalForm` is always
- *   included, right behind the leading sentence.
+ * - The sentence order comes from the shared `describedSentences` helper
+ *   (`src/engine/describe.ts`), driven by `emphasisOrder(profile)` — the same
+ *   adaptive ranking every other read tool uses (spec §6.3). `physicalForm` is
+ *   always included, right behind the leading sentence. `DescribePanel` in the
+ *   UI calls the same helper.
  * - The neighbour diff is computed live by `confusableNeighbours` against the
  *   whole catalog, plus any ids the caller named in `compareTo`.
  *
  * Read-only: it changes nothing.
  */
-import type { EmphasisTopic } from "../../engine/emphasis";
-import type { ProductDescription } from "../../types";
 import { CATALOG, productById } from "../../data/catalog";
-import { emphasisOrder } from "../../engine/emphasis";
+import { describedSentences } from "../../engine/describe";
 import { confusableNeighbours } from "../../engine/neighbours";
 import { ok, refused } from "../respond";
 import type { ToolDef } from "../register";
 import type { ToolDeps } from "./types";
 
 const BASIC_NOTE = "Only basic description data is available for this product.";
-
-/** Emphasis topic → the free-prose description field it maps to. Topics with no
- * prose field of their own (the rule ids) are absent and simply skipped. */
-const DESCRIPTION_FIELD: Partial<
-  Record<EmphasisTopic, (d: ProductDescription) => string | undefined>
-> = {
-  operation: (d) => d.operation,
-  "tactile-landmarks": (d) => d.tactileLandmarks,
-  "visual-appearance": (d) => d.visualAppearance,
-  size: (d) => d.sizeReference,
-  "contrast-note": (d) => d.colorContrastNote,
-};
 
 interface DescribeInput {
   productId?: unknown;
@@ -73,27 +61,7 @@ export function describeTools(deps: ToolDeps): ToolDef[] {
         ? compareTo.filter((id): id is string => typeof id === "string")
         : [];
 
-      const order = emphasisOrder(deps.getState().profile);
-      const described: string[] = [];
-      const seen = new Set<string>();
-      for (const topic of order) {
-        const read = DESCRIPTION_FIELD[topic];
-        if (!read) continue;
-        const sentence = read(product.description);
-        if (sentence && !seen.has(sentence)) {
-          seen.add(sentence);
-          described.push(sentence);
-        }
-      }
-      // `physicalForm` is always present; keep it just behind the leading
-      // sentence (or first, when nothing else was surfaced).
-      if (!seen.has(product.description.physicalForm)) {
-        described.splice(
-          Math.min(1, described.length),
-          0,
-          product.description.physicalForm,
-        );
-      }
+      const described = describedSentences(product, deps.getState().profile);
 
       const neighbours = confusableNeighbours(product, CATALOG, explicitIds);
       const descriptionDepth = product.description.depth;

@@ -65,10 +65,12 @@ export function CatalogView() {
         Showing {visible.length} of {rows.length} products
       </p>
 
+      <h2 className="sr-only">Products</h2>
       {visible.length === 0 ? (
         <p>No products match the selected categories.</p>
       ) : (
         <ul className="product-grid">
+          {/* Card names are <h3>, one level below this heading (h1 → h2 → h3). */}
           {visible.map((row) => (
             <ProductCard
               key={row.product.id}

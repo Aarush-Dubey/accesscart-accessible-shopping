@@ -1,5 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from "vite";
+import { cpSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { sites } from "@openai/sites-vite-plugin";
@@ -20,6 +22,13 @@ function siteWorker(): Plugin {
     name: "accesscart-site-worker",
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "server/index.js", source: workerEntrypoint });
+    },
+    writeBundle(options) {
+      const outDir = resolve(options.dir ?? "dist");
+      const publicDir = resolve(outDir, "server/public");
+      mkdirSync(publicDir, { recursive: true });
+      cpSync(resolve(outDir, "index.html"), resolve(publicDir, "index.html"));
+      cpSync(resolve(outDir, "assets"), resolve(publicDir, "assets"), { recursive: true });
     },
   };
 }

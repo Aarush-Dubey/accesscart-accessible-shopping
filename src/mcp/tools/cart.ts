@@ -1,11 +1,12 @@
 /**
  * Cart tools (spec §7, rows 7-8).
  *
- * `add_to_cart` is a reversible write that becomes *gated* when the product is
- * `blocked` for the active profile (spec §8.1): it returns `needs_confirmation`
- * without mutating, and only dispatches once the human confirms — either by the
- * agent re-calling with `{ confirm: true }` or by the confirm-registry promise
- * resolving `true` from the UI.
+ * `add_to_cart` is a free reversible write for good/caution/unverified fit. When
+ * the product is `blocked` for the active profile (spec §8.1, controller ruling
+ * C6) it becomes *gated*: `execute` blocks on a human confirmation and does not
+ * add the item until the shopper clicks Confirm in the UI. There is no `confirm`
+ * input — the agent cannot approve a blocked add on its own. On Cancel the tool
+ * returns `refused("Cancelled by the shopper.")` and nothing mutates.
  *
  * `review_cart` is a read-only audit: per-line fit, total vs. budget, allergen
  * conflicts, and claims a hard rule for this profile can't verify.
@@ -19,7 +20,7 @@ import {
   cartTotal,
   cartWithFit,
 } from "../../store/selectors";
-import { ok, refused, needsConfirmation } from "../respond";
+import { ok, refused } from "../respond";
 import type { ToolDef } from "../register";
 import type { ToolDeps } from "./types";
 
@@ -39,14 +40,13 @@ interface AddToCartInput {
   productId?: unknown;
   qty?: unknown;
   reason?: unknown;
-  confirm?: unknown;
 }
 
 export function cartTools(deps: ToolDeps): ToolDef[] {
   const add_to_cart: ToolDef = {
     name: "add_to_cart",
     description:
-      "Add a product to the shopper's cart. Every add requires a non-empty `reason` recorded on the line so the shopper can later see why it is there. Refuses an unknown product, a blank reason, a quantity below 1, or a quantity beyond available stock. If the product is blocked for the shopper's capability profile, nothing is added: the tool returns needs_confirmation and only adds the item once the shopper confirms.",
+      "Add a product to the shopper's cart. Every add requires a non-empty `reason` recorded on the line so the shopper can later see why it is there. Refuses an unknown product, a blank reason, a quantity below 1, or a quantity beyond available stock. If the product is blocked for the shopper's capability profile, this call blocks until the shopper approves or cancels the add in the app — the agent cannot approve it on its own; on cancel nothing is added.",
     inputSchema: {
       type: "object",
       properties: {
@@ -56,17 +56,12 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
           type: "string",
           description: "Why this item is being added — recorded on the cart line.",
         },
-        confirm: {
-          type: "boolean",
-          description:
-            "Set true to add a product that is blocked for this profile after the shopper has confirmed.",
-        },
       },
       required: ["productId", "qty", "reason"],
       additionalProperties: false,
     },
     execute: async (input) => {
-      const { productId, qty, reason, confirm } = (input ?? {}) as AddToCartInput;
+      const { productId, qty, reason } = (input ?? {}) as AddToCartInput;
 
       const id = typeof productId === "string" ? productId : "";
       const product = productById(id);
@@ -107,24 +102,11 @@ export function cartTools(deps: ToolDeps): ToolDef[] {
           lead ? `: ${lead.reason}` : "."
         }`;
 
-        if (confirm !== true) {
-          const { pendingId, promise } = deps.confirm.create(
-            "add_to_cart",
-            detail,
-          );
-          void promise.then((confirmed) => {
-            if (confirmed) deps.dispatch(action);
-          });
-          return needsConfirmation(pendingId, detail);
-        }
-
-        // `{ confirm: true }` re-call: settle the pending this handshake created
-        // so it can't linger as a phantom dialog and dispatch a second time.
-        for (const entry of deps.confirm.list()) {
-          if (entry.toolName === "add_to_cart" && entry.detail === detail) {
-            deps.confirm.reject(entry.id);
-          }
-        }
+        // Gated (C6): block until the shopper approves in the UI. The agent has
+        // no `confirm` input — it cannot approve a blocked add on its own.
+        const { promise } = deps.confirm.create("add_to_cart", detail);
+        const confirmed = await promise;
+        if (!confirmed) return refused("Cancelled by the shopper.");
       }
 
       deps.dispatch(action);

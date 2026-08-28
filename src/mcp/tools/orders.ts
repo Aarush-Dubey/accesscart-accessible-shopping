@@ -1,15 +1,18 @@
 /**
  * Order tools (spec §7, rows 9-12).
  *
- * `checkout`, `cancel_order`, and `request_return` are all *gated* (spec §8.1):
- * they validate, then return `needs_confirmation` without mutating. The write
- * lands on either path — the agent re-calling with `{ confirm: true }` (which
- * dispatches synchronously), or the confirm-registry promise resolving `true`
- * from the UI (fire-and-forget). `list_orders` is a read-only view.
+ * `checkout`, `cancel_order`, and `request_return` are all *gated* (spec §8.1,
+ * controller ruling C6): they validate, then **block** on a human confirmation —
+ * `execute` awaits `deps.confirm.create(...).promise` and does not return until
+ * the shopper clicks Confirm or Cancel in the UI. The agent has no way to
+ * confirm on its own — there is no `confirm` input. On Confirm the action
+ * dispatches and `ok` is returned; on Cancel (or `clearAll`) nothing mutates and
+ * the tool returns `refused("Cancelled by the shopper.")`. `list_orders` is a
+ * read-only view.
  *
- * §7.1 scripted beat: cancelling a shipped/delivered order refuses and points at
- * `request_return`. §7.2: a `replacement` return runs the fit engine so the
- * shopper is not offered the same trap twice.
+ * §7.1 scripted beat: cancelling a shipped/delivered order refuses (before any
+ * pending is created) and points at `request_return`. §7.2: a `replacement`
+ * return runs the fit engine so the shopper is not offered the same trap twice.
  */
 import type {
   Order,
@@ -22,9 +25,8 @@ import { CATALOG, productById } from "../../data/catalog";
 import { findAlternatives } from "../../engine/alternatives";
 import { newId } from "../../store/actions";
 import type { Action } from "../../store/actions";
-import { cartTotal } from "../../store/selectors";
-import { orderView } from "../../store/selectors";
-import { ok, refused, needsConfirmation } from "../respond";
+import { cartTotal, orderView } from "../../store/selectors";
+import { ok, refused } from "../respond";
 import type { ToolResponse } from "../respond";
 import type { ToolDef } from "../register";
 import type { ToolDeps } from "./types";
@@ -40,16 +42,12 @@ const REASON_CODES: readonly ReturnReasonCode[] = [
 const sumLines = (lines: OrderLine[]): number =>
   lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
 
-interface CheckoutInput {
-  confirm?: unknown;
-}
 interface ListOrdersInput {
   status?: unknown;
 }
 interface CancelOrderInput {
   orderId?: unknown;
   productIds?: unknown;
-  confirm?: unknown;
 }
 interface RequestReturnInput {
   orderId?: unknown;
@@ -57,37 +55,24 @@ interface RequestReturnInput {
   resolution?: unknown;
   reasonCode?: unknown;
   note?: unknown;
-  confirm?: unknown;
 }
 
 export function orderTools(deps: ToolDeps): ToolDef[] {
   /**
-   * Shared gated shape. On the un-confirmed call: register a pending and defer
-   * the dispatch to the UI resolving its promise. On the `{ confirm: true }`
-   * re-call: settle any pending this same handshake created (so it can't leave a
-   * phantom dialog that would dispatch the action a second time when clicked),
-   * then dispatch synchronously. `makeAction` is a thunk so ids (`newId`) are
-   * only minted on the path that actually dispatches.
+   * Shared gated shape (C6): open a pending confirmation and await the human.
+   * `makeAction` is a thunk so ids (`newId`) are only minted after the shopper
+   * confirms — nothing is burned on cancel. `buildOk` receives the dispatched
+   * action so the response reports exactly what was written.
    */
-  const gate = <A extends Action>(
-    confirmed: boolean,
+  const gate = async <A extends Action>(
     toolName: string,
     detail: string,
     makeAction: () => A,
     buildOk: (action: A) => ToolResponse,
-  ): ToolResponse => {
-    if (!confirmed) {
-      const { pendingId, promise } = deps.confirm.create(toolName, detail);
-      void promise.then((okd) => {
-        if (okd) deps.dispatch(makeAction());
-      });
-      return needsConfirmation(pendingId, detail);
-    }
-    for (const entry of deps.confirm.list()) {
-      if (entry.toolName === toolName && entry.detail === detail) {
-        deps.confirm.reject(entry.id);
-      }
-    }
+  ): Promise<ToolResponse> => {
+    const { promise } = deps.confirm.create(toolName, detail);
+    const confirmed = await promise;
+    if (!confirmed) return refused("Cancelled by the shopper.");
     const action = makeAction();
     deps.dispatch(action);
     return buildOk(action);
@@ -96,19 +81,9 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
   const checkout: ToolDef = {
     name: "checkout",
     description:
-      "Place an order for everything in the cart, then clear it. Refuses an empty cart. Requires the shopper to confirm: the first call returns needs_confirmation with the total and item count; call again with confirm true once the shopper has agreed.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        confirm: {
-          type: "boolean",
-          description: "Set true to place the order after the shopper has confirmed.",
-        },
-      },
-      additionalProperties: false,
-    },
-    execute: async (input) => {
-      const { confirm } = (input ?? {}) as CheckoutInput;
+      "Place an order for everything in the cart, then clear it. Refuses an empty cart. The shopper must approve in the app: this call blocks until they confirm or cancel, then returns the placed order (with id and total) or a refusal. The agent cannot approve on its own.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    execute: async () => {
       const state = deps.getState();
       if (state.cart.length === 0) {
         return refused("The cart is empty — nothing to check out.");
@@ -121,7 +96,6 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
       })?`;
 
       return gate(
-        confirm === true,
         "checkout",
         detail,
         () => ({
@@ -173,7 +147,7 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
   const cancel_order: ToolDef = {
     name: "cancel_order",
     description:
-      "Cancel a whole order or specific items, before it ships. Refuses if the order has already shipped or been delivered — use request_return for those. Refuses an order that is already cancelled. Requires the shopper to confirm, then reports the refund amount.",
+      "Cancel a whole order or specific items, before it ships. Refuses if the order has already shipped or been delivered — use request_return for those. Refuses an order that is already cancelled. The shopper must approve in the app: this call blocks until they confirm or cancel, then reports the refund amount or a refusal. The agent cannot approve on its own.",
     inputSchema: {
       type: "object",
       properties: {
@@ -184,16 +158,12 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
           description:
             "Product ids to remove from the order. Omit to cancel the whole order.",
         },
-        confirm: {
-          type: "boolean",
-          description: "Set true to cancel after the shopper has confirmed.",
-        },
       },
       required: ["orderId"],
       additionalProperties: false,
     },
     execute: async (input) => {
-      const { orderId, productIds, confirm } = (input ?? {}) as CancelOrderInput;
+      const { orderId, productIds } = (input ?? {}) as CancelOrderInput;
       const id = typeof orderId === "string" ? orderId : "";
       const order: Order | undefined = deps
         .getState()
@@ -233,6 +203,7 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
         ? order.lines.filter((l) => ids!.includes(l.productId))
         : order.lines;
       const refundAmount = sumLines(cancelledLines);
+      const cancelIds: string[] | null = partial ? ids : null;
 
       const detail = partial
         ? `Cancel ${ids!.length} item${ids!.length === 1 ? "" : "s"} from order ${
@@ -240,10 +211,7 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
           } (£${refundAmount.toFixed(2)} refund)?`
         : `Cancel order ${order.id} entirely (£${refundAmount.toFixed(2)} refund)?`;
 
-      const cancelIds: string[] | null = partial ? ids : null;
-
       return gate(
-        confirm === true,
         "cancel_order",
         detail,
         () => ({
@@ -268,7 +236,7 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
   const request_return: ToolDef = {
     name: "request_return",
     description:
-      "Request a return on a delivered (within 30 days) or shipped order. Refuses an unknown or return-ineligible order, or product ids not on the order. A refund return computes the amount from the returned lines; a replacement return runs the fit engine to propose an accessible alternative that does not repeat the failure, and refuses if none is in stock. Requires the shopper to confirm.",
+      "Request a return on a delivered (within 30 days) or shipped order. Refuses an unknown or return-ineligible order, or product ids not on the order. A refund return computes the amount from the returned lines; a replacement return runs the fit engine to propose an accessible alternative that does not repeat the failure, and refuses if none is in stock. The shopper must approve in the app: this call blocks until they confirm or cancel. The agent cannot approve on its own.",
     inputSchema: {
       type: "object",
       properties: {
@@ -290,16 +258,12 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
           description: "Why the item is coming back.",
         },
         note: { type: "string", description: "Optional free-text detail." },
-        confirm: {
-          type: "boolean",
-          description: "Set true to file the return after the shopper has confirmed.",
-        },
       },
       required: ["orderId", "productIds", "resolution", "reasonCode"],
       additionalProperties: false,
     },
     execute: async (input) => {
-      const { orderId, productIds, resolution, reasonCode, note, confirm } =
+      const { orderId, productIds, resolution, reasonCode, note } =
         (input ?? {}) as RequestReturnInput;
 
       const id = typeof orderId === "string" ? orderId : "";
@@ -369,7 +333,6 @@ export function orderTools(deps: ToolDeps): ToolDef[] {
             }) on order ${view.id}?`;
 
       return gate(
-        confirm === true,
         "request_return",
         detail,
         () => ({

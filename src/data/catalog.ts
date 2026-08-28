@@ -140,7 +140,9 @@ export const CATALOG: Product[] = [
       controlType: "none",
       textContrastRatio: 5.2,
       tactileMarkings: true,
-      screenReaderTested: false,
+      // Screen-reader tested: the personal-care category's viable-for-Sam
+      // alternative (she reads `usesScreenReader` as a hard constraint).
+      screenReaderTested: true,
       requiresTwoHands: false,
     }),
     description: fullDesc({
@@ -507,7 +509,9 @@ export const CATALOG: Product[] = [
       controlType: "none",
       textContrastRatio: 6.0,
       tactileMarkings: true,
-      screenReaderTested: null,
+      // Screen-reader tested: the household category's viable-for-Sam
+      // alternative (she reads `usesScreenReader` as a hard constraint).
+      screenReaderTested: true,
       requiresTwoHands: false,
     }),
     description: fullDesc({

@@ -57,12 +57,15 @@ export const PERSONAS: Record<"ren" | "devi" | "sam", Profile> = {
       needsTactileMarkings: true,
     },
     preferences: { budgetCeiling: null, avoidAllergens: ["nuts"] },
-    // `needsTactileMarkings` is hard: with no usable vision, a product that has
-    // no tactile way to identify it — or whose tactile markings are simply
-    // undocumented — is blocking / unverifiable, not a soft caution. This is
-    // also what lets Sam reach every fit state in the catalog (spec §6.2, §11):
-    // `allergens` is her only other hard rule and it has no `unknown` branch.
-    hardConstraints: ["avoidAllergens", "needsTactileMarkings"],
+    // `usesScreenReader` is hard: a product whose screen-reader compatibility is
+    // untested (`screenReaderTested` false) or simply undocumented (`null`) is
+    // blocking / unverifiable for a screen-reader user, not a soft caution.
+    // Spec §5.2.1 makes an unknown `screenReaderTested` the canonical
+    // `unverified` driver, which only holds if `screen-reader` is hard for Sam;
+    // it is also what lets Sam reach every fit state (spec §6.2, §11) —
+    // `allergens`, her only other hard rule, has no `unknown` branch. Tactile
+    // markings stay soft.
+    hardConstraints: ["avoidAllergens", "usesScreenReader"],
   },
 };
 

@@ -15,7 +15,7 @@ import { useRoute } from "../nav";
 import { DescribePanel } from "../components/DescribePanel";
 import { FitBadge } from "../components/FitBadge";
 import { VerdictTable } from "../components/VerdictTable";
-import { PHOTO_PLACEHOLDER, formatPrice } from "../components/ProductCard";
+import { ProductImage, formatPrice } from "../components/ProductCard";
 
 export function ProductView({ productId, onAdd }: { productId: string; onAdd?: (productId: string) => void }) {
   const profile = useStore((s) => s.profile);
@@ -43,14 +43,7 @@ export function ProductView({ productId, onAdd }: { productId: string; onAdd?: (
       <p className="product-detail-brand">{product.brand}</p>
       <p className="product-detail-price">{formatPrice(product.price)}</p>
 
-      <img
-        className="product-photo"
-        src={PHOTO_PLACEHOLDER}
-        alt={product.imageAlt}
-      />
-      <div className="product-photo-fallback" aria-hidden="true">
-        {product.description.physicalForm}
-      </div>
+      <ProductImage product={product} />
 
       <FitBadge fit={fit} />
 

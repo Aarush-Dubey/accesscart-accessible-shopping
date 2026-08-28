@@ -7,7 +7,7 @@ in-browser agent can shop, compare fit, and manage orders on the shopper's behal
 
 ## Hosted demo
 
-Private production URL: https://accesscart-accessible-shopping.iotlabprojects2026.chatgpt.site
+Public production URL: https://accesscart-accessible-shopping.iotlabprojects2026.chatgpt.site
 
 ## Local setup
 
@@ -32,6 +32,10 @@ Other scripts: `npm test` (Vitest), `npm run build` (type-check + production bui
 6. Try **"find an easy-open pasta sauce for Ren"**, then **"add it to the cart
    because the pull tab needs no grip torque"**. Checkout pauses until a human
    clicks Confirm in the dialog.
+
+## Product imagery
+
+The storefront uses lightweight category photography from [Unsplash](https://unsplash.com/photos/kitchen-filled-with-cooking-pans-and-kitchen-utensils-9gtiGV76NnM) and [Pexels](https://www.pexels.com/photo/bottles-of-chemical-products-for-cleaning-5217901/). Product-specific names, alternative text, physical descriptions, and accessibility fit data remain authored in the catalog.
 
 ## Tools
 
